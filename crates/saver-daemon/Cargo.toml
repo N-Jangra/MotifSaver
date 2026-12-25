@@ -1,0 +1,17 @@
+[package]
+name = "saver-daemon"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "motifsaverd"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+saver-scenes = { path = "../saver-scenes" }
+zbus = "5"

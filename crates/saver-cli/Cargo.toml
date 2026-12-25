@@ -1,0 +1,16 @@
+[package]
+name = "saver-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "motifsaver"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+saver-scenes = { path = "../saver-scenes" }
+saver-daemon = { path = "../saver-daemon" }
+toml_edit = "0.22"
+serde_json = "1"

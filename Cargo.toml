@@ -1,0 +1,17 @@
+[workspace]
+resolver = "2"
+members = ["crates/saver-view", "crates/saver-daemon", "crates/saver-cli", "crates/saver-scenes"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
+# Unoptimised, the scenes are too slow to test.
+[profile.dev.package.saver-scenes]
+opt-level = 2

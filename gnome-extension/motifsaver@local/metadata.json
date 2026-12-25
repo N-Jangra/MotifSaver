@@ -1,0 +1,6 @@
+{
+  "uuid": "motifsaver@local",
+  "name": "MotifSaver password lock",
+  "description": "Holds the screen and asks for your password while MotifSaver shows",
+  "shell-version": ["50"]
+}

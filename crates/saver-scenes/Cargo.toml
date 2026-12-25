@@ -1,0 +1,13 @@
+[package]
+name = "saver-scenes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow = "1"
+ascii-core = { path = "../../../motifwall/crates/ascii-core" }
+toml_edit = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+fontdue = "0.9"
+image = { version = "0.25", default-features = false, features = ["bmp", "jpeg", "png", "webp"] }

@@ -1,0 +1,20 @@
+[package]
+name = "saver-view"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "motifsaver-view"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+saver-scenes = { path = "../saver-scenes" }
+ascii-platform = { path = "../../../motifwall/crates/ascii-platform" }
+ascii-core = { path = "../../../motifwall/crates/ascii-core" }
+ascii-render = { path = "../../../motifwall/crates/ascii-render" }
+ascii-media = { path = "../../../motifwall/crates/ascii-media" }
+toml_edit = "0.22"
+x11rb = { version = "0.13", features = ["render", "composite"] }
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
