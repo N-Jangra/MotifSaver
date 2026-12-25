@@ -13,7 +13,7 @@ for program in motifsaver motifsaverd motifsaver-view motifsaver-auth; do
     install -Dm755 "target/release/$program" "$root/usr/bin/$program"
 done
 install -Dm644 packaging/motifsaver.svg "$root/usr/share/icons/hicolor/scalable/apps/motifsaver.svg"
-for file in extension.js metadata.json; do
+for file in extension.js metadata.json LICENSE; do
     install -Dm644 "gnome-extension/motifsaver@local/$file" "$root/usr/share/gnome-shell/extensions/motifsaver@local/$file"
 done
 mkdir -p "$root/etc/pam.d"

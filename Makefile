@@ -33,7 +33,8 @@ EXTENSION = $(HOME)/.local/share/gnome-shell/extensions/motifsaver@local
 extension: build  ## Install the GNOME extension for the MotifSaver password
 	mkdir -p $(EXTENSION)
 	cp gnome-extension/motifsaver@local/* $(EXTENSION)/
-	ln -sf "$(CURDIR)/target/release/motifsaver-auth" $(EXTENSION)/motifsaver-auth
+	rm -f $(EXTENSION)/motifsaver-auth
+	@echo "The extension needs the checker in /usr/bin: sudo install -m755 target/release/motifsaver-auth /usr/bin/"
 	@echo "Log out and in, then run: gnome-extensions enable motifsaver@local"
 
 deb:  ## Build the Debian package into dist/

@@ -20,6 +20,9 @@ const JITTER = 10;              // pixels of pointer travel that are ignored
 const SETTLE = 500;             // ms after arming in which motion is ignored
 const RELEASE_WAIT = 1000;      // ms to wait for a key or button to be let go
 const PROMPT_TIMEOUT = 30000;   // ms without input before the box hides
+const CHECK_TIMEOUT = 15;       // s to wait for the password checker
+// Only the system copy: a user-writable one could be swapped to read passwords.
+const HELPER = '/usr/bin/motifsaver-auth';
 
 const now = () => GLib.get_monotonic_time() / 1000;
 
@@ -36,14 +39,9 @@ export default class MotifSaverLock extends Extension {
         this._bus = null;
     }
 
-    _helper() {
-        return [`${this.path}/motifsaver-auth`, '/usr/bin/motifsaver-auth']
-            .find(p => GLib.file_test(p, GLib.FileTest.IS_EXECUTABLE));
-    }
-
     // Without the password checker nobody could get out, so never arm then.
     Ready() {
-        return !!this._helper();
+        return GLib.file_test(HELPER, GLib.FileTest.IS_EXECUTABLE);
     }
 
     Arm(after) {
@@ -114,6 +112,7 @@ export default class MotifSaverLock extends Extension {
     _release(why) {
         if (!this._cover)
             return;
+        this._stopCheck();
         GLib.source_remove(this._timer);
         this._cover.disconnect(this._events);
         Main.uiGroup.disconnect(this._raise);
@@ -222,6 +221,7 @@ export default class MotifSaverLock extends Extension {
     }
 
     _hidePrompt() {
+        this._stopCheck();
         this._prompt.destroy();
         this._prompt = this._entry = this._note = null;
         this._checking = false;
@@ -253,8 +253,20 @@ export default class MotifSaverLock extends Extension {
             this._entry.grab_key_focus();
         };
         try {
-            const process = Gio.Subprocess.new([this._helper()], Gio.SubprocessFlags.STDIN_PIPE);
+            const process = Gio.Subprocess.new([HELPER], Gio.SubprocessFlags.STDIN_PIPE);
+            const run = {process, timer: 0};
+            run.timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, CHECK_TIMEOUT, () => {
+                run.timer = 0;
+                process.force_exit();
+                return GLib.SOURCE_REMOVE;
+            });
+            this._run = run;
             process.communicate_utf8_async(`${password}\n`, null, (source, result) => {
+                if (run.timer)
+                    GLib.source_remove(run.timer);
+                run.timer = 0;
+                if (this._run === run)
+                    this._run = null;
                 try {
                     source.communicate_utf8_finish(result);
                     done(source.get_successful());
@@ -267,5 +279,16 @@ export default class MotifSaverLock extends Extension {
             console.error(error);
             done(false);
         }
+    }
+
+    // Ends a password check that is still running.
+    _stopCheck() {
+        if (!this._run)
+            return;
+        if (this._run.timer)
+            GLib.source_remove(this._run.timer);
+        this._run.timer = 0;
+        this._run.process.force_exit();
+        this._run = null;
     }
 }

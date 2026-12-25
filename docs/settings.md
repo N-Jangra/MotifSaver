@@ -52,7 +52,11 @@ shows. `lock-with` chooses who asks:
 
 ### MotifSaver password
 
-The package installs the extension; from source run `make extension`. Then log
+The package installs the extension and the password checker. From source, run
+`make extension`, then
+`sudo install -m755 target/release/motifsaver-auth /usr/bin/`. The extension
+uses only that system copy, so another program cannot replace it. `make uninstall`
+does not remove it; use `sudo rm /usr/bin/motifsaver-auth`. Then log
 out and in, and run `gnome-extensions enable motifsaver@local`.
 
 Check first that your password is accepted: run `motifsaver-auth` (from

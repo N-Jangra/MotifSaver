@@ -1,6 +1,7 @@
 {
   "uuid": "motifsaver@local",
   "name": "MotifSaver password lock",
-  "description": "Holds the screen and asks for your password while MotifSaver shows",
-  "shell-version": ["50"]
+  "description": "Holds the screen and asks for your password while MotifSaver shows. Requires the MotifSaver app, installed separately, which provides /usr/bin/motifsaver-auth to check the password.",
+  "shell-version": ["50"],
+  "url": "https://github.com/N-Jangra/MotifSaver"
 }
