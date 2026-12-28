@@ -12,7 +12,7 @@ On Ubuntu and Debian:
 sudo apt install xscreensaver-data xscreensaver-data-extra xscreensaver-gl xscreensaver-gl-extra
 ```
 
-The **XScreenSaver** tab shows what each package gave you. If it says animations
+The **XScreenSaver** page shows what each package gave you. If it says animations
 are missing from disk although the package is installed, add `--reinstall`:
 
 ```
@@ -21,7 +21,7 @@ sudo apt install --reinstall xscreensaver-data xscreensaver-data-extra xscreensa
 
 ## Use them
 
-1. On the **XScreenSaver** tab, click **Make preview pictures**. A small window
+1. On the **XScreenSaver** page, click **Make preview pictures**. A small window
    in the corner shows each animation for 4 to 15 seconds, longer for those
    slow to start, so a few hundred take a quarter of an hour or more. Do not
    cover it.

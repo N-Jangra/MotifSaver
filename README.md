@@ -20,7 +20,8 @@ its own box with a GNOME extension or with GNOME's lock screen: see
 - 560 built-in [scenes](docs/scenes.md), and [XScreenSaver's animations](docs/xscreensaver.md), 2D and 3D
 - Your videos, GIFs and pictures, as they are or as ASCII art
 - One scene, or several taking turns or shuffled
-- A settings page in the browser, and a command for the terminal
+- A GTK settings window with light and dark mode, and a command for the terminal
+- Settings backups
 - Stays away while a video or presentation asks the system not to go idle
 - Optional lock on exit, at once or only after a while, and saves power on battery
 
@@ -70,14 +71,6 @@ motifsaver start                            # show it now
 |---|---|
 | ![Scenes page in the dark theme](examples/settings-dark.png) | ![Scenes page in the light theme](examples/settings-light.png) |
 
-| Games | Nature |
-|---|---|
-| ![The games, filtered](examples/page-games.png) | ![The nature scenes](examples/page-nature.png) |
-
-| Characters | Shapes |
-|---|---|
-| ![The character scenes](examples/page-characters.png) | ![The shapes](examples/page-shapes.png) |
-
 | Customize | Media |
 |---|---|
 | ![Speed, colour, message, countdown and system information](examples/page-customize.png) | ![Your own pictures and videos](examples/page-media.png) |
@@ -105,14 +98,14 @@ motifsaver start                            # show it now
 - To build: Rust, `make`, `libpam0g-dev`, and the MotifWall source in a folder
   named `motifwall` beside this one (see below)
 - For your own videos: `mpv` and `ffmpeg`
-- For the **Choose…** buttons: `zenity`
+- GTK 4.12 or newer (`sudo apt install libgtk-4-dev` to build)
 - Optional, for [XScreenSaver's animations](docs/xscreensaver.md):
 
   ```
   sudo apt install xscreensaver-data xscreensaver-data-extra xscreensaver-gl xscreensaver-gl-extra
   ```
 
-  If the packages are already installed but the **XScreenSaver** tab says
+  If the packages are already installed but the **XScreenSaver** page says
   animations are missing, reinstall them:
 
   ```
@@ -136,7 +129,7 @@ For Ubuntu 26.04. Build the package, then install it:
 
 ```
 make deb
-sudo apt install ./dist/motifsaver_0.1.0_amd64.deb
+sudo apt install ./dist/motifsaver_0.2.0_amd64.deb
 ```
 
 Log out and back in: the service then starts at every login. Open **MotifSaver**
@@ -164,13 +157,13 @@ The programs run from `target/release` in this folder, so keep it where it is.
 
 GNOME blanks the screen after 5 minutes by default, and MotifSaver starts after
 3. If you choose a longer delay, also choose a longer **Screen Blank** under
-GNOME Settings › Power. The page warns you about this.
+GNOME Settings › Power. The window warns you about this.
 
-## The settings page
+## The settings window
 
-Open **MotifSaver** from the app menu, or run `make web`.
+Open **MotifSaver** from the app menu, or run `make gui`.
 
-| Tab | What it does |
+| Page | What it does |
 |---|---|
 | Now showing | What the screensaver shows, and how often it changes |
 | Scenes | Search, click a picture to preview, **Use**, switch on **Take turns**, or **Edit** one scene: its look, your words, the countdown, what system information shows |
@@ -178,13 +171,11 @@ Open **MotifSaver** from the app menu, or run `make web`.
 | Media | Your folder of videos and pictures, ASCII art on or off |
 | XScreenSaver | What is installed, how to get the rest, preview pictures |
 | Resources | Live processor, memory and GPU use, and a benchmark |
-| Settings | Idle time, start at login, lock on exit, battery, frame rate, cache |
+| Settings | Idle time, start at login, lock on exit, battery, frame rate, cache, backups |
 
-With Chrome or Chromium installed the page opens in its own window, and
-otherwise in your browser.
-
-The page is served at `http://127.0.0.1:7879`, to this computer only, and
-refuses requests from other websites.
+A copy of the settings is kept before they change, at most one every five
+minutes, and the last ten are kept. Restore one under **Settings**, or with
+`motifsaver backup list` and `motifsaver backup restore NAME`.
 
 ## Commands
 
@@ -200,7 +191,7 @@ The programs are in `target/release`.
 | `motifsaver status` | Waiting, showing, or why it is held back |
 | `motifsaver start`, `stop` | Shows or closes it now |
 | `motifsaver bench [scene ...]` | Measures what scenes cost |
-| `motifsaver web [--open] [--port N]` | Serves the settings page |
+| `motifsaver backup [now\|list\|restore NAME]` | Earlier copies of the settings |
 
 ## How it works
 
@@ -208,7 +199,8 @@ The programs are in `target/release`.
 |---|---|
 | `motifsaverd` | Waits for you to be idle, then starts and stops the view |
 | `motifsaver-view` | Draws on every screen, and exits at input |
-| `motifsaver` | The command and the settings page |
+| `motifsaver` | The command and what the settings window does |
+| `motifsaver-gui` | The settings window |
 
 The service waits on GNOME's idle monitor, so it uses a few MB of memory and
 no measurable processor time while waiting. Closing the view frees everything it
@@ -270,7 +262,7 @@ motifsaver bench donut ocean lighthouse
 | `make help` | Lists these commands |
 | `make run` | Shows the screensaver from the build |
 | `make daemon` | Runs the service in a terminal |
-| `make autostart` | Starts the service at login, without the settings page |
+| `make autostart` | Starts the service at login, without the settings window |
 
 `motifsaverd --idle-seconds 20` gives a short idle time for trying it out.
 
@@ -279,11 +271,12 @@ motifsaver bench donut ocean lighthouse
 | `crates/saver-daemon` | Idle watching and rules |
 | `crates/saver-view` | Windows, input, showing scenes |
 | `crates/saver-scenes` | The scenes and the settings file |
-| `crates/saver-cli` | The command and the settings page |
+| `crates/saver-cli` | The command and what the settings window does |
+| `crates/saver-gui` | The settings window |
 
 ## Remove
 
-1. On the **Settings** tab, turn **Start at login** off.
+1. On the **Settings** page, turn **Start at login** off.
 2. `make uninstall` stops the service and removes the app menu and login entries.
 3. To remove your settings too, delete `~/.config/motifsaver` and
    `~/.cache/motifsaver`.

@@ -1,7 +1,9 @@
 # Settings
 
-Change them on the settings page, with `motifsaver set <key> <value>`, or in
+Change them in the settings window, with `motifsaver set <key> <value>`, or in
 `~/.config/motifsaver/config.toml`. In the file, keys use `_` instead of `-`.
+Automatic backups are off at first (`motifsaver set backups on`). The last five
+copies are kept in `~/.config/motifsaver/backups`: see `motifsaver backup list`.
 A bad value is reported by `motifsaver status` and its default used.
 
 | Key | Values | Default | Meaning |
@@ -28,6 +30,8 @@ A bad value is reported by `motifsaver status` and its default used.
 | `lock-on-exit` | on, off | off | Lock the session when it closes |
 | `lock-with` | `auto`, `system`, `password` | auto | Who asks for the password |
 | `lock-after` | 0–1440 minutes | 0 | Lock only if it showed this long; 0 locks every time |
+| `gpu` | auto, integrated, dedicated | auto | Graphics card to draw with, where there are two |
+| `backups` | on, off | off | Keep a copy of the settings before they change |
 | `run-on-battery` | on, off | off | Start on battery too |
 
 For one scene, add its name: `motifsaver set speed 2 snow`, and
