@@ -207,7 +207,7 @@ pub fn mark_all(app: &App, widget: &gtk::Widget, state: &Value) {
 }
 
 /// How wide the lists of tiles may grow.
-pub const WIDE: i32 = 1500;
+pub const WIDE: i32 = 1600;
 
 /// About the height of a tile, which an empty row holds open.
 const ROW: i32 = 244;
@@ -311,8 +311,15 @@ impl Long {
         view.set_child(Some(&list));
         let long = Rc::new(Self { view, store, head, sections: RefCell::default(), columns: Cell::new(3), pictures: RefCell::default() });
         let weak = Rc::downgrade(&long);
+        let (app_for_width, tile_width) = (app.clone(), Cell::new(0));
         long.view.hadjustment().connect_changed(move |width| {
-            let fits = ((width.page_size().min(f64::from(WIDE)) / 260.0) as usize).max(1);
+            // Larger text makes wider tiles, so one is measured.
+            if tile_width.get() == 0 {
+                tile_width.set(tile(&app_for_width, "matrix-rain").measure(gtk::Orientation::Horizontal, -1).0.max(260));
+            }
+            // A row has a margin on each side and gaps between its tiles.
+            let room = width.page_size().min(f64::from(WIDE)) as i32 - 12;
+            let fits = (room / (tile_width.get() + 12)).max(1) as usize;
             if let Some(long) = weak.upgrade().filter(|l| l.columns.get() != fits) {
                 long.columns.set(fits);
                 columns.set(fits);

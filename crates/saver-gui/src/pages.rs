@@ -446,7 +446,7 @@ fn xscreensaver_page(app: &Rc<App>) -> (gtk::Widget, Rc<dyn Fn()>) {
     page.append(&missing);
 
     let gallery = flow(5);
-    gallery.set_min_children_per_line(4);
+    gallery.set_min_children_per_line(3);
     page.append(&gallery);
     let pages = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     pages.set_halign(gtk::Align::Center);
