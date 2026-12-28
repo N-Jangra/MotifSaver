@@ -1,0 +1,24 @@
+.sidebar { padding: 14px 10px; border-right: 1px solid alpha(currentColor, .12); }
+.sidebar > button { padding: 8px 12px; }
+.sidebar > button:checked { background: alpha(@theme_selected_bg_color, .2); font-weight: bold; }
+.brand { font-weight: bold; font-size: 1.15em; margin: 0 6px 12px; }
+.title-1 { font-size: 1.8em; font-weight: 800; }
+.heading { font-weight: bold; margin-top: 14px; }
+.dim { opacity: .65; }
+.card { border: 1px solid alpha(currentColor, .13); border-radius: 12px; padding: 12px 16px; background: @theme_base_color; }
+.tile { padding: 0 0 8px; }
+.tile.used { border: 2px solid @theme_selected_bg_color; }
+.tile .words { padding: 0 10px; }
+.badge { background: @theme_selected_bg_color; color: white; border-radius: 99px; padding: 1px 10px; margin: 8px; font-size: .8em; font-weight: bold; }
+.art { padding: 0; border-radius: 10px; border: 0; background: #0b0b0e; }
+.art .play { opacity: 0; background: alpha(black, .5); color: white; font-weight: bold; }
+.art:hover .play, .art:focus .play { opacity: 1; }
+.blank label.initials { font-size: 2em; font-weight: bold; color: alpha(white, .85); }
+.hue0 { background: #a63d3d; } .hue1 { background: #9c6a2e; } .hue2 { background: #6f7f2a; } .hue3 { background: #2f7a45; }
+.hue4 { background: #2a7a74; } .hue5 { background: #2f679c; } .hue6 { background: #4a4fa8; } .hue7 { background: #8a3f8f; }
+.big { font-size: 1.7em; font-weight: bold; }
+.notice { border-color: alpha(@warning_color, .6); background: alpha(@warning_color, .1); }
+.toast { background: #222; color: white; border-radius: 10px; padding: 8px 18px; margin: 20px; }
+.toast.bad { background: #c93b40; }
+/* The lists sit on the same ground as the pages. */
+listview { background: transparent; }

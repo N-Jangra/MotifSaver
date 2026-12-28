@@ -1,0 +1,17 @@
+[package]
+name = "saver-gui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "motifsaver-gui"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+gtk = { package = "gtk4", version = "0.10", features = ["v4_12"] }
+saver-scenes = { path = "../saver-scenes" }
+saver-cli = { path = "../saver-cli" }
+ascii-core = { path = "../../../motifwall/crates/ascii-core" }
+serde_json = "1"
