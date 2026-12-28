@@ -9,7 +9,7 @@ trap 'rm -rf "$root"' EXIT
 chmod 755 "$root"
 
 cargo build --release
-for program in motifsaver motifsaverd motifsaver-view motifsaver-auth; do
+for program in motifsaver motifsaverd motifsaver-view motifsaver-auth motifsaver-gui; do
     install -Dm755 "target/release/$program" "$root/usr/bin/$program"
 done
 install -Dm644 packaging/motifsaver.svg "$root/usr/share/icons/hicolor/scalable/apps/motifsaver.svg"
@@ -27,17 +27,11 @@ entry() { # file, name, command, extra lines
     printf '[Desktop Entry]\nType=Application\nName=%s\nExec=%s\n%s\n' "$2" "$3" "$4" > "$1"
     chmod 644 "$1"
 }
-entry "$root/usr/share/applications/motifsaver.desktop" MotifSaver "motifsaver web --open" \
+entry "$root/usr/share/applications/motifsaver.desktop" MotifSaver motifsaver-gui \
     'Comment=Screensaver settings
 Icon=motifsaver
 Categories=Settings;
-StartupWMClass=chrome-127.0.0.1__motifsaver-Default'
-# Other browsers give the window their own prefix.
-for browser in brave msedge; do
-    entry "$root/usr/share/applications/$browser-127.0.0.1__motifsaver-Default.desktop" MotifSaver \
-        "motifsaver web --open" 'NoDisplay=true
-Icon=motifsaver'
-done
+StartupWMClass=local.MotifSaver'
 entry "$root/etc/xdg/autostart/motifsaver.desktop" "MotifSaver service" motifsaverd \
     'NoDisplay=true
 OnlyShowIn=GNOME;'
@@ -51,8 +45,8 @@ Version: $version
 Architecture: $arch
 Maintainer: MotifSaver authors <noreply@example.invalid>
 Installed-Size: $(du -sk "$root/usr" | cut -f1)
-Depends: libc6 (>= $libc), libpam0g, libpam-modules, libxcb1, fontconfig, fonts-dejavu-core, libvulkan1 | libgl1, libglib2.0-bin, procps, xwayland
-Recommends: mesa-vulkan-drivers, mpv, ffmpeg, zenity, xdg-utils
+Depends: libc6 (>= $libc), libgtk-4-1 (>= 4.12), libpam0g, libpam-modules, libxcb1, fontconfig, fonts-dejavu-core, libvulkan1 | libgl1, libglib2.0-bin, procps, xwayland
+Recommends: mesa-vulkan-drivers, mpv, ffmpeg, xdg-utils
 Suggests: xscreensaver-data, xscreensaver-data-extra, xscreensaver-gl
 Section: x11
 Priority: optional
@@ -67,6 +61,7 @@ cat > "$root/DEBIAN/prerm" <<'PRERM'
 [ "$1" = remove ] || exit 0
 pkill -x motifsaverd || true
 pkill -x motifsaver-view || true
+pkill -x motifsaver-gui || true
 pkill -f '^(/usr/bin/)?motifsaver web' || true
 PRERM
 chmod 755 "$root/DEBIAN/prerm"

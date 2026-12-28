@@ -3,7 +3,7 @@ AUTOSTART = $(HOME)/.config/autostart/motifsaver.desktop
 MENU = $(HOME)/.local/share/applications/motifsaver.desktop
 ICON = $(HOME)/.local/share/icons/hicolor/scalable/apps/motifsaver.svg
 
-.PHONY: build run daemon web menu autostart extension deb package uninstall test clean help
+.PHONY: build run daemon gui menu autostart extension deb package uninstall test clean help
 
 build:  ## Build the release programs
 	$(CARGO) build --release
@@ -14,14 +14,14 @@ run: build  ## Cover every screen until any input
 daemon: build  ## Run the daemon in this terminal
 	target/release/motifsaverd
 
-web: build  ## Open the settings page
-	target/release/motifsaver web --open
+gui: build  ## Open the settings window
+	target/release/motifsaver-gui
 
 menu: build  ## Add MotifSaver to the app menu, run from this folder
 	mkdir -p $(dir $(MENU)) $(dir $(ICON))
 	cp packaging/motifsaver.svg $(ICON)
-	printf '[Desktop Entry]\nType=Application\nName=MotifSaver\nComment=Screensaver settings\nIcon=motifsaver\nExec="%s" web --open\nCategories=Settings;\nStartupWMClass=chrome-127.0.0.1__motifsaver-Default\n' \
-		"$(CURDIR)/target/release/motifsaver" > $(MENU)
+	printf '[Desktop Entry]\nType=Application\nName=MotifSaver\nComment=Screensaver settings\nIcon=motifsaver\nExec="%s"\nCategories=Settings;\nStartupWMClass=local.MotifSaver\n' \
+		"$(CURDIR)/target/release/motifsaver-gui" > $(MENU)
 
 autostart: build  ## Start the daemon at every login, from this folder
 	mkdir -p $(dir $(AUTOSTART))
