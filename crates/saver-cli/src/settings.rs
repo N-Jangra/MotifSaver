@@ -92,6 +92,11 @@ pub fn change(key: &str, value: &str, scene: Option<&str>) -> Result<String> {
             ("lock_with", value.into())
         }
         "lock-after" => ("lock_after_minutes", whole(value, 0, 1440)?.into()),
+        "gpu" => {
+            let gpu = ascii_core::drivers::GpuChoice::parse(value).context("gpu is auto, integrated or dedicated")?;
+            ("gpu", gpu.label().into())
+        }
+        "backups" => ("backups", switch(value)?.into()),
         "run-on-battery" => ("run_on_battery", switch(value)?.into()),
         "shuffle" => ("shuffle", switch(value)?.into()),
         "screens" => match value {
