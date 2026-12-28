@@ -21,7 +21,8 @@ its own box with a GNOME extension or with GNOME's lock screen: see
 - Your videos, GIFs and pictures, as they are or as ASCII art
 - One scene, or several taking turns or shuffled
 - A GTK settings window with light and dark mode, and a command for the terminal
-- Settings backups
+- Settings backups, off until you switch them on
+- A choice of integrated or dedicated graphics
 - Stays away while a video or presentation asks the system not to go idle
 - Optional lock on exit, at once or only after a while, and saves power on battery
 
@@ -171,10 +172,12 @@ Open **MotifSaver** from the app menu, or run `make gui`.
 | Media | Your folder of videos and pictures, ASCII art on or off |
 | XScreenSaver | What is installed, how to get the rest, preview pictures |
 | Resources | Live processor, memory and GPU use, and a benchmark |
-| Settings | Idle time, start at login, lock on exit, battery, frame rate, cache, backups |
+| Settings | Idle time, start at login, lock on exit, graphics card, battery, frame rate, cache, backups |
 
-A copy of the settings is kept before they change, at most one every five
-minutes, and the last ten are kept. Restore one under **Settings**, or with
+Automatic backups are off at first. Switch them on under **Settings**, or with
+`motifsaver set backups on`. A copy of the settings is then kept before they
+change, at most one every five minutes, and the last five are kept in
+`~/.config/motifsaver/backups`. Restore one under **Settings**, or with
 `motifsaver backup list` and `motifsaver backup restore NAME`.
 
 ## Commands

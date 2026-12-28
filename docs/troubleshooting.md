@@ -15,7 +15,7 @@ journalctl -t motifsaverd --since today
 | A scene is skipped | It crashed twice. Restarting the service tries it again. |
 | An XScreenSaver animation stays black | Some do under XWayland. Choose another. |
 | It closes by itself | The log says why, such as `focus lost` or pointer movement. |
-| Settings changed by mistake | **Settings → Backups → Restore**. |
+| Settings changed by mistake | **Settings → Backups → Restore**, if backups were switched on there beforehand. |
 | Settings changes are ignored | `status` shows warnings about the settings file. |
 
 To restart the service: switch **Screensaver** off and on again in the settings
