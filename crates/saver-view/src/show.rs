@@ -342,6 +342,7 @@ impl Show {
         let options = SourceOptions {
             fps: self.config.fps,
             plain: settings.plain_video,
+            still: false,
             performance: Performance::default(),
         };
         let key = path.display().to_string();
