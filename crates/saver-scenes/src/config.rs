@@ -1,6 +1,7 @@
 //! `~/.config/motifsaver/config.toml`. A bad value is reported and its default
 //! used, so a mistake never stops the screensaver.
 
+use ascii_core::drivers::GpuChoice;
 use anyhow::{Context, Result};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -43,6 +44,10 @@ pub struct Config {
     /// Who asks for the password: `auto`, `system` or `password`.
     pub lock_with: String,
     pub run_on_battery: bool,
+    /// Which graphics card to draw with.
+    pub gpu: GpuChoice,
+    /// Keep a copy of the old settings when they are changed.
+    pub backups: bool,
     /// Lock only if it has shown this long; 0 locks every time.
     pub lock_after_minutes: u64,
     /// `[scenes.<name>]` tables: speed, colour and brightness for one scene.
@@ -109,6 +114,8 @@ impl Default for Config {
             lock_on_exit: false,
             lock_with: "auto".into(),
             run_on_battery: false,
+            gpu: GpuChoice::Auto,
+            backups: false,
             lock_after_minutes: 0,
             scenes: BTreeMap::new(),
         }
@@ -263,6 +270,11 @@ pub fn parse(text: &str) -> (Config, Vec<String>) {
                 .as_integer()
                 .filter(|n| (0..=1440).contains(n))
                 .map(|n| config.lock_after_minutes = n as u64),
+            "gpu" => item
+                .as_str()
+                .and_then(GpuChoice::parse)
+                .map(|gpu| config.gpu = gpu),
+            "backups" => item.as_bool().map(|on| config.backups = on),
             "run_on_battery" => item.as_bool().map(|on| config.run_on_battery = on),
             "scenes" => looks(item, &mut config, &mut warnings),
             other => {
@@ -345,6 +357,14 @@ fn edit(path: &Path, change: impl FnOnce(&mut DocumentMut) -> Result<()>) -> Res
         .parse()
         .with_context(|| format!("fix the mistake in {} first", path.display()))?;
     change(&mut document)?;
+    // Nothing changed: nothing to write or to back up.
+    if document.to_string() == text {
+        return Ok(());
+    }
+    // A convenience, so a failure does not stop the change.
+    if document.get("backups").and_then(Item::as_bool) == Some(true) {
+        let _ = ascii_core::backup::save(path, ascii_core::backup::GAP);
+    }
     std::fs::create_dir_all(path.parent().context("no parent folder")?)?;
     let temporary = path.with_extension("tmp");
     let mut file = std::fs::File::create(&temporary)?;

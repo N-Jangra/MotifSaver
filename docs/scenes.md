@@ -589,7 +589,7 @@ With two monitors, expect about twice this. A lower `fps` reduces it.
 
 ## System information
 
-Choose what `system` shows on the **Customize** tab, or with
+Choose what `system` shows on the **Customize** page, or with
 `motifsaver set system-show model,os,uptime`. The choices are `model`, `os`,
 `kernel`, `processor`, `graphics`, `memory`, `battery`, `host`, `user`, `date`
 and `uptime`. Anyone who sees the screen can read it.

@@ -1,22 +1,16 @@
-//! `motifsaver web`: the settings page, served on this computer only.
+//! What the settings window does: reads the state and carries out changes.
 
-use crate::{ask, bench, settings, stats};
+use crate::{ask, bench, settings};
 use anyhow::{bail, Context, Result};
 use saver_daemon::rules;
 use saver_scenes::config::{self, Colour, Config};
 use saver_scenes::{hacks, playlist, MEDIA, MEDIA_DESCRIPTION, SCENES};
 use serde_json::{json, Value};
-use std::io::{BufRead, BufReader, Read, Write};
-use std::net::{TcpListener, TcpStream};
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 use std::time::Duration;
-
-const PORT: u16 = 7879;
-const PAGE: &str = include_str!("web.html");
-const ICON: &str = include_str!("../../../packaging/motifsaver.svg");
 
 macro_rules! thumbs {
     ($($name:literal),*) => {
@@ -49,151 +43,10 @@ const THUMBS: &[(&str, &[u8])] = thumbs!(
 
 /// Two requests must not rewrite the settings file at once.
 static SAVING: Mutex<()> = Mutex::new(());
-/// The app window's address. Chrome makes the window's name, by which the dock
-/// finds our icon, out of it: `chrome-127.0.0.1__motifsaver-Default`.
-const APP_PATH: &str = "/motifsaver";
 /// Making preview pictures, or benchmarking; one at a time.
 static JOB: Mutex<Option<Child>> = Mutex::new(None);
-/// The preview opened from the page, if any.
+/// The preview opened from the window, if any.
 static PREVIEW: Mutex<Option<Child>> = Mutex::new(None);
-
-pub fn run(options: &[&str]) -> Result<()> {
-    let (mut port, mut open) = (PORT, false);
-    let mut options = options.iter();
-    while let Some(&option) = options.next() {
-        match option {
-            "--open" => open = true,
-            "--port" => port = options.next().context("--port needs a number")?.parse()?,
-            other => bail!("unknown option '{other}'"),
-        }
-    }
-    let address = format!("http://127.0.0.1:{port}");
-    let listener = match TcpListener::bind(("127.0.0.1", port)) {
-        Ok(listener) => listener,
-        // Already serving, so the app menu entry only has to show it.
-        Err(error) if open && error.kind() == std::io::ErrorKind::AddrInUse => {
-            show(&address);
-            return Ok(());
-        }
-        Err(error) => return Err(error).context(format!("could not listen on port {port}")),
-    };
-    println!("MotifSaver settings: {address}  (Ctrl+C to close)");
-    if open {
-        show(&address);
-    }
-    for stream in listener.incoming().flatten() {
-        std::thread::spawn(move || {
-            if let Err(error) = handle(stream, port) {
-                eprintln!("web: {error:#}");
-            }
-        });
-    }
-    Ok(())
-}
-
-/// A window of its own if there is a Chromium browser, else a browser tab.
-fn show(address: &str) {
-    for browser in ["google-chrome", "chromium", "chromium-browser", "brave-browser", "microsoft-edge"] {
-        let app = Command::new(browser)
-            .arg(format!("--app={address}{APP_PATH}"))
-            .args(["--profile-directory=Default", "--window-size=1200,820"])
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn();
-        if let Ok(mut child) = app {
-            std::thread::spawn(move || child.wait());
-            return;
-        }
-    }
-    if let Err(error) = Command::new("xdg-open").arg(address).status() {
-        eprintln!("open {address} yourself ({error})");
-    }
-}
-
-fn handle(mut stream: TcpStream, port: u16) -> Result<()> {
-    stream.set_read_timeout(Some(Duration::from_secs(5)))?;
-    let mut reader = BufReader::new(stream.try_clone()?).take(64 * 1024);
-    let mut request = String::new();
-    reader.read_line(&mut request)?;
-    let (mut host_ok, mut from_page, mut length) = (false, false, 0usize);
-    loop {
-        let mut line = String::new();
-        if reader.read_line(&mut line)? == 0 || line.trim().is_empty() {
-            break;
-        }
-        let Some((name, value)) = line.split_once(':') else {
-            continue;
-        };
-        let value = value.trim();
-        match name.to_ascii_lowercase().as_str() {
-            // Rejects other websites that point their own name at 127.0.0.1.
-            "host" => {
-                host_ok = value == format!("127.0.0.1:{port}") || value == format!("localhost:{port}")
-            }
-            // Other websites cannot send this header without permission.
-            "x-motifsaver" => from_page = true,
-            "content-length" => length = value.parse().unwrap_or(0),
-            _ => {}
-        }
-    }
-    let mut body = vec![0; length.min(16 * 1024)];
-    reader.read_exact(&mut body)?;
-    let body = String::from_utf8_lossy(&body);
-    let lines: Vec<&str> = body.lines().collect();
-
-    let mut words = request.split(' ');
-    let (method, path) = (words.next().unwrap_or(""), words.next().unwrap_or(""));
-    let thumb = path
-        .strip_prefix("/thumb/")
-        .and_then(|file| file.strip_suffix(".jpg"))
-        .and_then(|name| THUMBS.iter().find(|(known, _)| *known == name));
-    let missing = || ("404 Not Found", "text/plain", b"not found".to_vec());
-    let answer = |value: Value| ("200 OK", "application/json", value.to_string().into_bytes());
-    let (status, kind, reply) = match (method, path) {
-        _ if !host_ok => ("403 Forbidden", "text/plain", b"forbidden".to_vec()),
-        ("GET", "/" | APP_PATH) => ("200 OK", "text/html; charset=utf-8", PAGE.into()),
-        ("GET", _) if path.starts_with("/hack-thumb/") => hack_thumbnail(&path["/hack-thumb/".len()..])
-            .map(|jpeg| ("200 OK", "image/jpeg", jpeg))
-            .unwrap_or_else(missing),
-        ("GET", "/icon.svg") => ("200 OK", "image/svg+xml", ICON.into()),
-        ("GET", _) if thumb.is_some() => match thumb {
-            Some((_, jpeg)) => ("200 OK", "image/jpeg", jpeg.to_vec()),
-            None => missing(),
-        },
-        ("POST", _) if !from_page => missing(),
-        ("POST", "/state") => answer(state()),
-        ("POST", "/resources") => answer(stats::json()),
-        ("POST", "/xscreensaver") => answer(stats::packages()),
-        ("POST", "/cache") => answer(cache(body.trim() == "clear")),
-        ("POST", "/thumbnails") => answer(outcome(job(&["--thumbnails"], "motifsaver-view"))),
-        ("POST", "/bench") => answer(outcome(job(&["bench"], "motifsaver"))),
-        ("POST", "/cancel") => answer(outcome(cancel())),
-        ("POST", "/set") => answer(outcome(set(&lines))),
-        ("POST", "/preview") => answer(outcome(preview(&lines))),
-        ("POST", "/daemon") => answer(outcome(daemon(body.trim()))),
-        ("POST", "/autostart") => answer(outcome(autostart(body.trim() == "on"))),
-        ("POST", "/pick") => answer(outcome(pick(body.trim()))),
-        ("POST", "/media-thumb") => media_thumbnail()
-            .map(|jpeg| ("200 OK", "image/jpeg", jpeg))
-            .unwrap_or_else(missing),
-        _ => missing(),
-    };
-    write!(
-        stream,
-        "HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\n\
-         Cache-Control: no-store\r\nConnection: close\r\n\r\n",
-        reply.len()
-    )?;
-    stream.write_all(&reply)?;
-    Ok(())
-}
-
-fn outcome(result: Result<String>) -> Value {
-    match result {
-        Ok(message) => json!({ "ok": true, "message": message.trim() }),
-        Err(error) => json!({ "ok": false, "message": format!("{error:#}") }),
-    }
-}
 
 fn colour_text(colour: Colour) -> String {
     match colour {
@@ -247,12 +100,26 @@ fn settings_json(config: &Config) -> Value {
         "lock_with": config.lock_with,
         "password_ready": saver_daemon::password_ready(),
         "run_on_battery": config.run_on_battery,
+        "gpu": config.gpu.label(),
+        "backups": config.backups,
         "scenes": looks,
     })
 }
 
-/// Everything the page shows.
-fn state() -> Value {
+/// The picture built in for a scene.
+pub fn thumb(name: &str) -> Option<&'static [u8]> {
+    THUMBS.iter().find(|(known, _)| *known == name).map(|(_, jpeg)| *jpeg)
+}
+
+/// Ends the preview and any long job, for a window that is closing.
+pub fn close() {
+    let preview = PREVIEW.lock().ok().and_then(|mut p| p.take());
+    preview.map(stop);
+    let _ = cancel();
+}
+
+/// Everything the window shows.
+pub fn state() -> Value {
     if let Ok(mut preview) = PREVIEW.lock() {
         // Collects a preview that has been closed.
         if preview.as_mut().is_some_and(|child| !matches!(child.try_wait(), Ok(None))) {
@@ -289,13 +156,6 @@ fn state() -> Value {
     })
 }
 
-/// A made preview of an installed animation; nothing else can be asked for.
-fn hack_thumbnail(file: &str) -> Option<Vec<u8>> {
-    let name = file.split('?').next()?.strip_suffix(".jpg")?;
-    let known = hacks::installed().into_iter().any(|hack| hack.name == name);
-    std::fs::read(hacks::thumbnail_dir().filter(|_| known)?.join(format!("{name}.jpg"))).ok()
-}
-
 /// Whether preview pictures or a benchmark are being made.
 fn busy() -> bool {
     let Ok(mut job) = JOB.lock() else { return false };
@@ -305,7 +165,7 @@ fn busy() -> bool {
     job.is_some()
 }
 
-fn job(args: &[&str], program: &str) -> Result<String> {
+pub fn job(args: &[&str], program: &str) -> Result<String> {
     anyhow::ensure!(!busy(), "still working on the last one");
     let child = Command::new(beside(program)?)
         .args(args)
@@ -319,7 +179,7 @@ fn job(args: &[&str], program: &str) -> Result<String> {
     Ok("Started. Small windows will appear while it works.".into())
 }
 
-fn cancel() -> Result<String> {
+pub fn cancel() -> Result<String> {
     let job = JOB.lock().map_err(|_| anyhow::anyhow!("an earlier job failed"))?.take();
     stop(job.context("nothing is running")?);
     Ok("Cancelled".into())
@@ -327,7 +187,7 @@ fn cancel() -> Result<String> {
 
 /// The size of the cache, after deleting it if asked. All of it is made again
 /// when needed.
-fn cache(clear: bool) -> Value {
+pub fn cache(clear: bool) -> Value {
     let Some(root) = saver_scenes::cache_dir() else {
         return json!({ "bytes": 0 });
     };
@@ -349,7 +209,7 @@ fn cache(clear: bool) -> Value {
 }
 
 /// Key, value and perhaps a scene, one to a line.
-fn set(lines: &[&str]) -> Result<String> {
+pub fn set(lines: &[&str]) -> Result<String> {
     let _saving = SAVING.lock().map_err(|_| anyhow::anyhow!("a save failed earlier"))?;
     match *lines {
         [key] => settings::change(key, "", None),
@@ -367,7 +227,7 @@ fn beside(name: &str) -> Result<PathBuf> {
 }
 
 /// Stops a program and whatever it started, which share its process group.
-fn stop(mut child: Child) {
+pub fn stop(mut child: Child) {
     if matches!(child.try_wait(), Ok(None)) {
         let group = format!("-{}", child.id());
         if !Command::new("kill").args(["-TERM", "--", &group]).status().is_ok_and(|s| s.success()) {
@@ -378,7 +238,7 @@ fn stop(mut child: Child) {
 }
 
 /// A scene name, or `--all`, then optionally `fullscreen`.
-fn preview(lines: &[&str]) -> Result<String> {
+pub fn preview(lines: &[&str]) -> Result<String> {
     let (name, fullscreen) = match *lines {
         [name] => (name, false),
         [name, "fullscreen"] => (name, true),
@@ -409,8 +269,8 @@ fn preview(lines: &[&str]) -> Result<String> {
 }
 
 /// `start` runs the daemon; `show` and `stop` ask it to show or close. `on` and
-/// `off` are the page's switch: the daemon now, and at every login.
-fn daemon(what: &str) -> Result<String> {
+/// `off` are the window's switch: the daemon now, and at every login.
+pub fn daemon(what: &str) -> Result<String> {
     match what {
         "show" => ask("start"),
         "stop" => ask("stop"),
@@ -430,7 +290,7 @@ fn daemon(what: &str) -> Result<String> {
                 return Ok("already running".into());
             }
             let mut child = Command::new(beside("motifsaverd")?)
-                // Closing the page's server must not stop it.
+                // Closing the window must not stop it.
                 .process_group(0)
                 .stdin(Stdio::null())
                 .stdout(Stdio::null())
@@ -483,7 +343,7 @@ fn quoted(path: &Path) -> Result<String> {
     Ok(out.replace('\\', "\\\\"))
 }
 
-fn autostart(on: bool) -> Result<String> {
+pub fn autostart(on: bool) -> Result<String> {
     let file = autostart_file()?;
     if !on && Path::new(SYSTEM_AUTOSTART).is_file() {
         // The package's entry can only be overridden, not removed.
@@ -506,32 +366,8 @@ fn autostart(on: bool) -> Result<String> {
     Ok("will start at login".into())
 }
 
-/// Opens the desktop's chooser for a `folder` or a `picture`; saves the choice.
-fn pick(what: &str) -> Result<String> {
-    let mut command = Command::new("zenity");
-    command.arg("--file-selection");
-    let key = match what {
-        "folder" => {
-            command.args(["--directory", "--title=Videos and pictures for the screensaver"]);
-            "media-folder"
-        }
-        "picture" => {
-            command.args(["--title=A picture to bounce", "--file-filter=Pictures | *.png *.jpg *.jpeg *.webp *.bmp"]);
-            "logo-picture"
-        }
-        other => bail!("cannot choose a {other}"),
-    };
-    let out = command.output().context("no chooser (zenity) found; type the path instead")?;
-    // Cancelling prints nothing.
-    let chosen = String::from_utf8_lossy(&out.stdout).trim_end_matches('\n').to_string();
-    if chosen.is_empty() {
-        return Ok(String::new());
-    }
-    set(&[key, &chosen])
-}
-
 /// A small picture of the first file in the media folder, made with `ffmpeg`.
-fn media_thumbnail() -> Option<Vec<u8>> {
+pub fn media_thumbnail() -> Option<Vec<u8>> {
     let folder = config::load().0.media_path()?;
     let file = match playlist::files(&folder).into_iter().next()? {
         playlist::Item::Picture(path) | playlist::Item::Clip(path) => path,

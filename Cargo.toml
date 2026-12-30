@@ -1,9 +1,9 @@
 [workspace]
 resolver = "2"
-members = ["crates/saver-view", "crates/saver-daemon", "crates/saver-cli", "crates/saver-scenes"]
+members = ["crates/saver-view", "crates/saver-daemon", "crates/saver-cli", "crates/saver-scenes", "crates/saver-gui"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "MIT"
 

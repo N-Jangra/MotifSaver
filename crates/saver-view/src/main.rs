@@ -9,7 +9,10 @@ use anyhow::{anyhow, bail, Context, Result};
 use ascii_platform::saver::{SaverEvent, SaverWindows};
 use saver_scenes::config::{set_in, Config};
 use saver_scenes::{MEDIA, SCENES};
+use std::io::Write;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 const HELP: &str = "motifsaver-view [options]
@@ -67,6 +70,7 @@ fn main() -> Result<()> {
         eprintln!("warning: {warning}");
     }
     let mut config = config;
+    ascii_core::drivers::set_gpu_choice(config.gpu);
     // Asking for one scene means that one, not the rotation.
     if let Some(name) = scene {
         if !saver_scenes::is_name(&name) {
@@ -103,11 +107,14 @@ fn main() -> Result<()> {
         windows.set_title(&format!("MotifSaver: {name}"))?;
         println!("{name}  (left and right to move, Enter to choose, Esc to leave)");
     }
+    // The daemon holds our input open; it closing means the daemon is gone.
+    // The loop is left the usual way, so that players are stopped too.
+    let orphaned = Arc::new(AtomicBool::new(false));
     if held {
-        // The daemon holds our input open; it closing means the daemon is gone.
-        std::thread::spawn(|| {
+        let orphaned = orphaned.clone();
+        std::thread::spawn(move || {
             let _ = std::io::copy(&mut std::io::stdin(), &mut std::io::sink());
-            std::process::exit(0);
+            orphaned.store(true, Ordering::Relaxed);
         });
     }
     let mut grabbed = preview || held;
@@ -126,6 +133,9 @@ fn main() -> Result<()> {
     let mut focus_lost = None;
     let mut screens_changed = None;
     let reason = 'run: loop {
+        if orphaned.load(Ordering::Relaxed) {
+            break "the daemon going away";
+        }
         let now = Instant::now();
         while let Some(event) = windows.poll()? {
             match event {
@@ -229,8 +239,9 @@ fn main() -> Result<()> {
         std::thread::sleep(Duration::from_millis(5));
     };
     if !focused {
-        eprintln!("warning: never got keyboard focus");
+        let _ = writeln!(std::io::stderr(), "warning: never got keyboard focus");
     }
-    eprintln!("closed by {reason} after {:?}", opened.elapsed());
+    // Not `eprintln!`, which panics once the daemon is no longer reading.
+    let _ = writeln!(std::io::stderr(), "closed by {reason} after {:?}", opened.elapsed());
     Ok(())
 }

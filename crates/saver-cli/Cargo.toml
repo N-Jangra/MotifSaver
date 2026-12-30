@@ -9,6 +9,7 @@ name = "motifsaver"
 path = "src/main.rs"
 
 [dependencies]
+ascii-core = { path = "../../../motifwall/crates/ascii-core" }
 anyhow = "1"
 saver-scenes = { path = "../saver-scenes" }
 saver-daemon = { path = "../saver-daemon" }

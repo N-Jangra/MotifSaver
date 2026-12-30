@@ -1,6 +1,7 @@
 //! XScreenSaver's animations, when they are installed. Each is a separate
 //! program that draws into a window it is given.
 
+use ascii_core::drivers::{self, GpuChoice};
 use std::path::{Path, PathBuf};
 
 /// The start of a scene name that means one of these.
@@ -75,7 +76,10 @@ pub fn command(program: &Path) -> std::process::Command {
     command.env_remove("WAYLAND_DISPLAY").env("EGL_PLATFORM", "x11");
     // NVIDIA's EGL cannot draw into a window another program made, so there go
     // through Mesa, which still uses the card by way of Vulkan.
-    if Path::new(NVIDIA_EGL).is_file() && Path::new(MESA_EGL).is_file() {
+    // Where the integrated card was asked for, Mesa draws on it by itself.
+    let integrated = drivers::gpu_choice() == GpuChoice::Integrated && drivers::hybrid();
+    command.envs(drivers::offload_env().iter().copied());
+    if !integrated && Path::new(NVIDIA_EGL).is_file() && Path::new(MESA_EGL).is_file() {
         command
             .env("__EGL_VENDOR_LIBRARY_FILENAMES", MESA_EGL)
             .env("MESA_LOADER_DRIVER_OVERRIDE", "zink");
